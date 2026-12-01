@@ -1564,7 +1564,7 @@ CASOS.unshift(...DYN_CASOS);
    Casos para quem está aprendendo: o foco é a anamnese completa, na ordem certa,
    e as manobras do exame físico; o raciocínio pedido é o diagnóstico sindrômico.
    ========================================================================= */
-const AN_ORDEM = ["Identificação","Queixa principal","História da doença atual","Interrogatório sintomatológico","Antecedentes pessoais","Antecedentes familiares","Hábitos e estilo de vida","Condições socioeconômicas e culturais","Fechamento"];
+const AN_ORDEM = ["Identificação","Queixa principal","História da doença atual","Interrogatório sintomatológico","Antecedentes pessoais","Antecedentes familiares","Hábitos e estilo de vida","Condições socioeconômicas e culturais","Perspectiva da pessoa (MCCP)","Fechamento"];
 const AN = {
   nome:{g:"Identificação", q:"Qual é o seu nome completo?", kw:/(seu nome|como (o senhor |a senhora |voce )?se chama|nome completo)/},
   idade:{g:"Identificação", q:"Quantos anos o(a) senhor(a) tem?", kw:/(idade|quantos anos|data de nascimento)/},
@@ -1623,8 +1623,15 @@ const AN_GERAL = [
   {id:"isd_psi", g:"Interrogatório sintomatológico", q:"Como está o seu humor? Anda triste ou ansioso(a)?", kw:/(humor|triste|ansios|nervos)/, r:"Fico preocupado(a) com isso tudo, mas triste mesmo, não."},
   {id:"af_infec", g:"Antecedentes familiares", q:"Alguém na família ou em casa teve tuberculose ou hepatite?", kw:/(tuberculose|hepatite|\btb\b)/, r:"Que eu saiba, não."},
   {id:"viagem", g:"Hábitos e estilo de vida", q:"Viajou recentemente?", kw:/(viag|viajou)/, r:"Não viajei."},
-  {id:"expect", g:"Fechamento", q:"O que o(a) senhor(a) espera desta consulta? O que mais preocupa?", kw:/(o que (o senhor |a senhora |voce )?espera|o que (mais )?(te |lhe )?preocupa|tem medo de)/, r:"Quero saber o que eu tenho e se tem tratamento. Tenho medo de ser algo grave."},
+  // Método clínico centrado na pessoa (MCCP): SIFE (sentimentos, ideias, funcionamento, expectativas), rede de apoio e resumo
+  {id:"sife_sent", g:"Perspectiva da pessoa (MCCP)", q:"Como o(a) senhor(a) está se sentindo com tudo isso? O que mais preocupa?", kw:/(como (o senhor |a senhora |voce )?(se sente|esta se sentindo|tem se sentido|fica|ficou) com (isso|tudo)|o que (mais )?(te |lhe |o |a )?preocupa|(tem|sente|esta com) medo|esta preocupad|ficou preocupad|assustad)/, r:"Fico preocupado(a), doutor(a). Tenho medo de ser alguma coisa grave."},
+  {id:"sife_ideia", g:"Perspectiva da pessoa (MCCP)", q:"O que o(a) senhor(a) acha que está causando isso?", kw:/(o que (o senhor |a senhora |voce )?(acha|imagina|pensa) que (e|seja|pode ser|esta causando|causou|tem)|(tem|teria) alguma (ideia|explicacao)|a que (o senhor |a senhora |voce )?atribui|na sua opiniao|qual (e )?a sua (ideia|opiniao)|por que (o senhor |a senhora |voce )?acha)/, r:"Não sei direito… acho que é do estresse, da correria do dia a dia."},
+  {id:"expect", g:"Perspectiva da pessoa (MCCP)", q:"O que o(a) senhor(a) espera desta consulta?", kw:/(o que (o senhor |a senhora |voce )?(espera|esperava|gostaria|quer)( de| que)? (desta|dessa|da|a gente|eu)|o que (o senhor |a senhora |voce )?espera|expectativa|o que (seria|e) mais importante (para|pra) (o senhor|a senhora|voce))/, r:"Quero entender o que eu tenho e saber se tem tratamento."},
+  {id:"apoio", g:"Perspectiva da pessoa (MCCP)", q:"Com quem o(a) senhor(a) pode contar quando precisa?", kw:/(pode contar|rede de apoio|quem (te |lhe |o |a )?(ajuda|apoia|acompanha)|tem (alguem|apoio)|alguem (para|pra) (te |lhe )?ajudar|apoio (da|de))/, r:"Tenho a minha família por perto. Eles me ajudam."},
+  {id:"resumo", g:"Fechamento", q:"Deixa eu ver se entendi… (resume a história). É isso mesmo?", kw:/(resum|recapitul|deixa eu ver se (eu )?entendi|se eu entendi|entao,? (o senhor|a senhora|voce) (esta|tem|veio|me contou)|e isso mesmo|entendi (certo|direito|bem))/, r:"É isso mesmo, doutor(a). Acho que contei tudo."},
 ];
+// Respostas do caso para as perguntas do MCCP (sobrescreve as respostas genéricas de AN_GERAL)
+const mccp = o => Object.entries(o).map(([id, r]) => Object.assign({}, AN_GERAL.find(x => x.id === id), {r}));
 function anamnese(base, outros){
   const out = [];
   for (const [id, r] of Object.entries(base)){ const d = AN[id]; if (d) out.push({id, g:d.g, q:d.q, kw:d.kw, r}); }
@@ -1649,11 +1656,17 @@ function ckSimples(o){
     {d:"Anamnese", l:"Antecedentes familiares", w:1, test:T("af")},
     {d:"Anamnese", l:"Hábitos de vida (cigarro, álcool, alimentação, atividade física)", w:1, test:TN(["fumo","alcool","alim","ativ"], 2)},
     {d:"Anamnese", l:"Condições de vida (moradia, renda, escolaridade)", w:1, test:TN(["moradia","renda","escolaridade","lazer"], 1)},
+    {d:"Centrado na pessoa", l:"Sentimentos: pergunta como o paciente se sente com o problema e o que mais o preocupa", w:1, ia:true, test:T("sife_sent"), dica:"Pergunte \"Como o(a) senhor(a) está se sentindo com isso? O que mais preocupa?\" e acolha a resposta."},
+    {d:"Centrado na pessoa", l:"Ideias: pergunta o que o paciente acha que está causando o problema", w:1, ia:true, test:T("sife_ideia"), dica:"Pergunte \"O que o(a) senhor(a) acha que está causando isso?\". A ideia do paciente orienta a explicação depois."},
+    {d:"Centrado na pessoa", l:"Funcionamento: pergunta como o problema afeta o dia a dia (trabalho, casa, lazer)", w:1, ia:true, test:T("hda_vida")},
+    {d:"Centrado na pessoa", l:"Expectativas: pergunta o que o paciente espera da consulta", w:1, ia:true, test:T("expect")},
+    {d:"Centrado na pessoa", l:"Pessoa como um todo: pergunta sobre a rede de apoio (com quem pode contar, relação com a família)", w:1, ia:true, test:ANY(T("apoio"), T("lazer"))},
+    {d:"Centrado na pessoa", l:"Entendimento comum: resume a história e confere com o paciente se entendeu bem", w:1, ia:true, test:T("resumo"), dica:"No fim, resuma: \"Deixa eu ver se entendi…\" e pergunte se está certo ou se faltou algo."},
     ...o.exame.map(([l, ids]) => ({d:"Exame físico", l, w:1, test:M(...ids)})),
     {d:"Hipótese", l:"Hipótese diagnóstica: " + o.diag, w:1, ia:true, test:H(o.re)},
   ];
 }
-const P1_BASE = {persona:"Paciente colaborativo, linguagem simples. Quando o aluno fizer perguntas abertas ('me conte mais', 'o que piora ou melhora?', 'sente mais alguma coisa junto?'), conte a história com detalhes, como um paciente real faria: o aluno é do 1º período e ainda não sabe fazer perguntas muito específicas. Fora isso, não adiante informações de outras seções da anamnese. Se o aluno usar termos técnicos, pede para explicar. Se perguntarem algo que não está na ficha, responda de forma coerente e geralmente negativa.", area:"P1 duda", nivel:"Anamnese e semiologia", tempo:900, labelHip:"Hipótese diagnóstica", labelCond:"Anotações sobre o exame físico"};
+const P1_BASE = {persona:"Paciente colaborativo, linguagem simples. Quando o aluno fizer perguntas abertas ('me conte mais', 'o que piora ou melhora?', 'sente mais alguma coisa junto?'), conte a história com detalhes, como um paciente real faria: o aluno é do 1º período e ainda não sabe fazer perguntas muito específicas. Fora isso, não adiante informações de outras seções da anamnese. Você tem sentimentos, ideias sobre a causa, um jeito como o problema afeta a sua vida e expectativas para a consulta (ver a ficha): conte-os quando o aluno perguntar, com naturalidade. Se o aluno usar termos técnicos, pede para explicar. Se perguntarem algo que não está na ficha, responda de forma coerente e geralmente negativa.", area:"P1 duda", nivel:"Anamnese e semiologia", tempo:900, labelHip:"Hipótese diagnóstica", labelCond:"Anotações sobre o exame físico"};
 const P1_TAREFAS = sistema => ["Faça a anamnese completa (roteiro do Porto): identificação, queixa principal, HDA, interrogatório sintomatológico, antecedentes pessoais fisiológicos e patológicos, antecedentes familiares, hábitos e estilo de vida e condições socioeconômicas e culturais.", `Examine o paciente com foco no ${sistema}, nomeando cada manobra (inspeção, palpação, percussão e ausculta).`, "Diga qual é a sua hipótese diagnóstica."];
 
 const P1_CASOS = [];
@@ -1686,6 +1699,13 @@ P1_CASOS.push(Object.assign({}, P1_BASE, {
     {id:"intestino", g:"Interrogatório sintomatológico", q:"Como funciona o intestino?", kw:/(intestin|evacu|diarreia|prisao de ventre)/, r:"Normal, todo dia."},
     {id:"urina", g:"Interrogatório sintomatológico", q:"E a urina?", kw:/(urin|xixi)/, r:"Normal."},
     {id:"frio", g:"Interrogatório sintomatológico", q:"Sente muito frio?", kw:/(frio|gelad)/, r:"Sinto as mãos geladas."},
+    ...mccp({
+      sife_sent:"Fico chateada, porque eu sempre fui animada. E tenho medo de perder o emprego: já errei o troco duas vezes de tão cansada.",
+      sife_ideia:"Achei que era do trabalho, fico o dia inteiro em pé. A minha mãe acha que é porque parei de comer carne.",
+      hda_vida:"Muito. Chego em casa e só quero deitar. Parei de sair com o meu namorado e com as amigas.",
+      expect:"Quero voltar a ter disposição. E queria saber se dá pra continuar vegetariana.",
+      apoio:"A minha mãe me ajuda em tudo. O meu namorado também.",
+    }),
   ]),
   exame:[
     {g:"Geral", itens:[
@@ -1749,6 +1769,13 @@ P1_CASOS.push(Object.assign({}, P1_BASE, {
     {id:"infec", g:"Interrogatório sintomatológico", q:"Teve infecções de pele ou urina?", kw:/(infecc|coceira|micose|ardencia)/, r:"Uma coceira na virilha que não passa."},
     {id:"sexual", g:"Interrogatório sintomatológico", q:"Como está a função sexual?", kw:/(sexual|erec|libido)/, r:"Tem falhado, doutor… fico sem graça de falar."},
     {id:"intestino", g:"Interrogatório sintomatológico", q:"E o intestino?", kw:/(intestin|evacu|fezes|diarreia)/, r:"Normal."},
+    ...mccp({
+      sife_sent:"Tô preocupado com esses pés formigando. E se eu não puder mais dirigir? O táxi é o meu ganha-pão.",
+      sife_ideia:"Acho que é o calor: passo o dia dentro do carro e tomo muito refrigerante. Por isso essa sede toda.",
+      hda_vida:"Atrapalha muito. Tenho que parar o táxi toda hora pra ir ao banheiro, e de noite levanto umas quatro vezes. Acordo moído.",
+      expect:"Quero saber o que é isso e resolver logo, porque eu não posso parar de trabalhar.",
+      apoio:"A minha esposa me ajuda bastante. Foi ela que marcou a consulta.",
+    }),
   ]),
   exame:[
     {g:"Geral e antropometria", itens:[
@@ -1810,6 +1837,13 @@ P1_CASOS.push(Object.assign({}, P1_BASE, {
     {id:"peso", g:"Interrogatório sintomatológico", q:"E o peso?", kw:/(peso|engord|emagrec)/, r:"Engordei uns oito quilos nos últimos anos."},
     {id:"menop", g:"Interrogatório sintomatológico", q:"Já entrou na menopausa?", kw:/(menopausa|menstrua|calor)/, r:"Parei de menstruar com cinquenta e dois."},
     {id:"sede", g:"Interrogatório sintomatológico", q:"Sente muita sede ou urina muito?", kw:/(sede|diabet|acucar)/, r:"Não."},
+    ...mccp({
+      sife_sent:"Fiquei assustada. O meu pai morreu de derrame, e ele também tinha pressão alta e não se cuidava.",
+      sife_ideia:"Acho que é nervoso, doutor(a). O restaurante é muito corrido, e na farmácia eu tinha acabado de subir a ladeira.",
+      hda_vida:"Não sinto nada, não. Trabalho normal. Só os tornozelos que incham no fim do dia.",
+      expect:"Quero saber se vou ter que tomar remédio pra sempre. Não queria: a minha vizinha toma e vive tonta.",
+      apoio:"O meu marido e os meus filhos. A minha filha mais velha mora pertinho.",
+    }),
   ]),
   exame:[
     {g:"Aferição da pressão arterial (técnica)", itens:[
@@ -1888,6 +1922,7 @@ P1_CASOS.push(Object.assign({}, P1_BASE, {
     {d:"S — Estratégia", l:"Explica os próximos passos (mais exames, equipe especializada) sem detalhar tratamento", w:1, ia:true, test:K(/(proximos passos|exames|equipe|oncolog|especialista|encaminh|acompanhad)/)},
     {d:"S — Estratégia", l:"Pergunta sobre a rede de apoio (família, filhos) e oferece apoio psicológico", w:1, ia:true, test:ANY(T("filhos"), K(/(psicolog|apoio|famil|marido|filhos)/))},
     {d:"S — Estratégia", l:"Resume, abre espaço para dúvidas e combina o retorno", w:1, ia:true, test:ANY(T("duvidas"), K(/(retorno|voltar|vamos nos ver|marcar|resum)/))},
+    {d:"S — Estratégia", l:"Plano conjunto (MCCP): pergunta o que a paciente pensa dos próximos passos e decide junto com ela", w:1, ia:true, test:K(/(o que (a senhora|voce) (acha|prefere|pensa)|(a senhora|voce) concorda|podemos combinar|vamos combinar|decid(ir|imos) juntos|faz sentido para (a senhora|voce)|como (a senhora|voce) prefere)/)},
     {d:"S — Estratégia", l:"Garante que a paciente não ficará sozinha (\"vamos acompanhar a senhora\")", w:1, ia:true, test:K(/(nao (vai|esta) sozinha|vamos (acompanhar|cuidar|estar)|estamos juntos|conte comigo)/)},
   ],
   criticos:[
@@ -1902,7 +1937,7 @@ P1_CASOS.push(Object.assign({}, P1_BASE, {
 
 // HDA para o 1º período: perguntas abertas, e o paciente conta a história (como um paciente real).
 // As perguntas específicas continuam respondidas, mas saem do roteiro de treino (extra).
-const KW_CONTE = /(me (conte|conta|fale|fala|explique|explica)|conte mais|fale mais|pode (me )?(contar|falar|explicar)|como (e|eh|foi) (esse|essa|isso|o seu|a sua)|descrev|o que (a senhora |o senhor |voce )?sente)/;
+const KW_CONTE = /(me (conte|conta|fale|fala|explique|explica)|conte mais|fale mais|(?<!quem (voce |o senhor |a senhora )?)pode (me )?(contar|falar|explicar)(?! com(igo)?\b)|como (e|eh|foi) (esse|essa|isso|o seu|a sua)|descrev|o que (a senhora |o senhor |voce )?sente)/;
 const KW_FATORES = /(piora|melhora|alivia|agrava)/;
 const KW_ASSOC = /(sente (mais )?alguma (outra )?coisa|mais algum sintoma|algo mais junto|vem junto|junto com (isso|esse)|outros? sintomas?|sente mais (alguma|algo))/;
 const P1_HDA = {
@@ -2023,9 +2058,16 @@ const ROTEIRO_AN = [
     ["Ocupação e exposições (poeira, químicos, estresse)", T("exposicao")],
     ["Viagens recentes, contato com animais, contactantes doentes", ANY(TN(["animais","contato"], 1), SAY(/(viag|viajou)/))],
   ]},
-  {h:"8. Fechamento", itens:[
-    ["Resumir o caso ao paciente e checar se algo ficou de fora", SAY(/(resum|deixa eu ver se entendi|se eu entendi|entao (o senhor|a senhora|voce) (esta|tem|veio))/)],
-    ["Perguntar o que ele espera da consulta e quais são suas preocupações", ANY(T("expect"), SAY(/(o que (o senhor|a senhora|voce) espera|preocupa|tem medo|o que (o senhor|a senhora|voce) acha que)/))],
+  {h:"8. Perspectiva da pessoa — método clínico centrado na pessoa (SIFE)", itens:[
+    ["Sentimentos: como se sente com o problema, o que mais preocupa", T("sife_sent")],
+    ["Ideias: o que acha que está causando o problema", T("sife_ideia")],
+    ["Funcionamento: como o problema afeta o dia a dia", T("hda_vida")],
+    ["Expectativas: o que espera da consulta", T("expect")],
+    ["Contexto: rede de apoio, família, trabalho", ANY(T("apoio"), T("lazer"))],
+    ["Acolher a preocupação com empatia", C("empatia")],
+  ]},
+  {h:"9. Fechamento", itens:[
+    ["Resumir o caso ao paciente e checar se algo ficou de fora", ANY(T("resumo"), SAY(/(resum|deixa eu ver se entendi|se eu entendi|entao (o senhor|a senhora|voce) (esta|tem|veio))/))],
     ["Explicar os próximos passos (exame físico, exames, conduta)", ANY(C("explicou"), SAY(/(proximos passos|vou (te |lhe )?examinar|agora vou|vamos (pedir|fazer) (alguns )?exames)/))],
   ]},
 ];
@@ -2076,7 +2118,7 @@ const ROTEIRO_EF = [
     ["Contar ao paciente o que encontrou no exame", MANUAL],
   ]},
 ];
-const DICAS_OSCE = ["Apresente-se, higienize as mãos e confirme a identidade do paciente.","Comece com perguntas abertas e só depois use as dirigidas.","Evite jargão e perguntas indutoras.","Demonstre empatia e organize a HDA em ordem cronológica."];
+const DICAS_OSCE = ["Apresente-se, higienize as mãos e confirme a identidade do paciente.","Comece com perguntas abertas e só depois use as dirigidas.","Evite jargão e perguntas indutoras.","Demonstre empatia e organize a HDA em ordem cronológica.","Use o SIFE do método clínico centrado na pessoa: pergunte o que o paciente sente, o que acha que tem, como o problema afeta a vida dele e o que espera da consulta."];
 function roteiroCard(titulo, roteiro, sub){
   let feitos = 0, aval = 0;
   const secs = roteiro.map(sec => `<div class="rt-sec"><div class="eyebrow">${esc(sec.h)}</div>${sec.itens.map(([txt, fn], k) => {
