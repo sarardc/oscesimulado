@@ -2356,8 +2356,11 @@ function toggleMic(){
   const d = CAP.dict; if (!d || !S) return;
   if (S.listening){ stopRec(); } else {
     S.dictBase = $("#say").value.trim();
-    d.start({language:"pt-BR"}).catch(e => {
-      if (e?.code === "not_granted" || e?.code === "unavailable"){ $("#micBtn").hidden = true; toast("Microfone indisponível. Continue digitando.", "warn"); }
+    const off = () => { const mb = $("#micBtn"); if (mb) mb.hidden = true; toast("Microfone indisponível. Continue digitando.", "warn"); };
+    d.start(CAP.dictNoLang ? {} : {language:"pt-BR"}).catch(e => {
+      if (e?.code === "not_granted") off();
+      // "unavailable" pode ser só o idioma pedido: o próximo clique tenta sem fixar o idioma
+      else if (e?.code === "unavailable"){ if (CAP.dictNoLang) off(); else { CAP.dictNoLang = true; toast("Ditado em pt-BR indisponível. Clique no microfone de novo para tentar no idioma do navegador.", "warn"); } }
     });
   }
 }
@@ -2805,7 +2808,7 @@ function renderFeedback(override, ai){
       <div>
         <div class="eyebrow">${esc(c.area)} · ${esc(c.pac.nome)} · ${S.mode==="prova"?"Prova":"Treino"}</div>
         <h1>${S.dyn?.obito ? "O paciente morreu" : R.pct>=70 ? "Estação aprovada" : R.pct>=50 ? "Quase lá" : "Vale refazer esta estação"}</h1>
-        <p>${R.got.toLocaleString("pt-BR")} de ${R.tot.toLocaleString("pt-BR")} pontos · tempo usado ${fmt(S.elapsed)} de ${fmt(c.tempo)} · ${S.transcript.filter(m=>m.who==="me").length} falas · melhor nota nesta estação: ${h.best}%</p>
+        <p>${R.got.toLocaleString("pt-BR")} de ${R.tot.toLocaleString("pt-BR")} pontos · tempo usado ${fmt(S.elapsed)} de ${fmt(c.tempo)} · ${((n) => n + (n === 1 ? " fala" : " falas"))(S.transcript.filter(m=>m.who==="me").length)} · melhor nota nesta estação: ${h.best}%</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
           <button class="btn primary" id="again">${ic("door")}Refazer a estação</button>
           <button class="btn" id="toLobby">${ic("back")}Outras estações</button>
